@@ -47,6 +47,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -304,6 +305,36 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    private fun searchScore(wanted: String, name: String): Int {
+        val candidate = name.trim().lowercase()
+        return when {
+            candidate.isEmpty() || wanted.isEmpty() -> 0
+            candidate == wanted -> 3
+            candidate.contains(wanted) -> 2
+            wanted.contains(candidate) -> 1
+            else -> 0
+        }
+    }
+
+    private suspend fun searchResults(query: String): List<MediaItem> = coroutineScope {
+        val wanted = query.trim().lowercase()
+        val stations = repository.stations.value
+        val stationMatches = configuredSlots()
+            .map { it to searchScore(wanted, stations[it].name) }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .map { (index, _) -> async { browseItem(index) } }
+        val podcastMatches = podcasts.podcasts.value
+            .asSequence()
+            .filter { it.feedUrl.isNotEmpty() }
+            .map { it to searchScore(wanted, it.name) }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .map { (podcast, _) -> async { browsePodcastItem(podcast) } }
+            .toList()
+        (stationMatches + podcastMatches).awaitAll()
+    }
+
     private fun playFromSearch(query: String?) {
         val state = NowPlaying.state.value
         when (val match = matchSearch(query)) {
@@ -471,6 +502,37 @@ class PlaybackService : MediaLibraryService() {
                         return@launch
                     }
                 }
+                val from = (page * pageSize).coerceIn(0, items.size)
+                val to = (from + pageSize).coerceIn(from, items.size)
+                future.set(LibraryResult.ofItemList(items.subList(from, to), params))
+            }
+            return future
+        }
+
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> {
+            serviceScope.launch {
+                val count = searchResults(query).size
+                mainHandler.post { session.notifySearchResultChanged(browser, query, count, params) }
+            }
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val future = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+            serviceScope.launch {
+                val items = searchResults(query)
                 val from = (page * pageSize).coerceIn(0, items.size)
                 val to = (from + pageSize).coerceIn(from, items.size)
                 future.set(LibraryResult.ofItemList(items.subList(from, to), params))

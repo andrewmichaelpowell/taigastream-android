@@ -5,14 +5,18 @@ plugins {
 
 android {
     namespace = "xyz.andrewmichaelpowell.taigastream"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "xyz.andrewmichaelpowell.taigastream"
         minSdk = 29
         targetSdk = 37
-        versionCode = 14
-        versionName = "2026.11.18"
+        versionCode = 15
+        versionName = "2026.11.28"
     }
 
     buildFeatures {
