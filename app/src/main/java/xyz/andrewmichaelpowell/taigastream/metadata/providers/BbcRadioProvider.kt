@@ -54,8 +54,8 @@ class BbcRadioProvider : MetadataProvider {
                 "bbc_1xtra", "bbc_6music", "bbc_radio_one", "bbc_radio_one_anthems",
                 "bbc_radio_one_dance", "bbc_radio_two", "bbc_radio_three", "bbc_radio_three_unwind",
                 "bbc_radio_four_extra", "bbc_radio_five_live", "bbc_asian_network",
-                "bbc_radio_scotland", "bbc_radio_scotland_mw", "bbc_radio_orkney",
-                "bbc_radio_shetland", "bbc_radio_nan_gaidheal", "bbc_radio_wales",
+                "bbc_radio_scotland_fm", "bbc_radio_scotland_mw", "bbc_radio_orkney",
+                "bbc_radio_shetland", "bbc_radio_nan_gaidheal", "bbc_radio_wales_fm",
                 "bbc_radio_wales_am", "bbc_radio_ulster", "bbc_radio_cymru", "bbc_radio_cymru_2",
                 "bbc_radio_foyle", "bbc_radio_berkshire", "bbc_radio_bristol",
                 "bbc_radio_cambridge", "bbc_radio_cornwall", "bbc_radio_coventry_warwickshire",
@@ -67,12 +67,16 @@ class BbcRadioProvider : MetadataProvider {
                 "bbc_radio_merseyside", "bbc_radio_newcastle", "bbc_radio_norfolk",
                 "bbc_radio_northampton", "bbc_radio_nottingham", "bbc_radio_oxford",
                 "bbc_radio_sheffield", "bbc_radio_shropshire", "bbc_radio_solent",
-                "bbc_radio_west_dorset", "bbc_radio_somerset_sound", "bbc_radio_stoke",
+                "bbc_radio_solent_west_dorset", "bbc_radio_somerset_sound", "bbc_radio_stoke",
                 "bbc_radio_suffolk", "bbc_radio_surrey", "bbc_radio_sussex", "bbc_tees",
                 "bbc_three_counties_radio", "bbc_radio_wiltshire", "bbc_wm", "bbc_radio_york",
                 "bbc_world_service",
             ).associateWith { "$base/$it/$suffix" } +
-                mapOf("bbc_radio_solent_west_dorset" to "$base/bbc_radio_west_dorset/$suffix")
+                mapOf(
+                    "bbc_radio_scotland" to "$base/bbc_radio_scotland_fm/$suffix",
+                    "bbc_radio_wales" to "$base/bbc_radio_wales_fm/$suffix",
+                    "bbc_radio_west_dorset" to "$base/bbc_radio_solent_west_dorset/$suffix",
+                )
         }
 
         private val SORTED_KEYS = SERVICE_MAP.keys.sortedByDescending { it.length }

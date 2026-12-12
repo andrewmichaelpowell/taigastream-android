@@ -73,8 +73,8 @@ class ZenoFmProvider : MetadataProvider {
 
     private fun processEvent(event: String, onResult: (MetadataResult) -> Unit) {
         for (line in event.split("\n")) {
-            if (!line.startsWith("data: ")) continue
-            val json = runCatching { JSONObject(line.removePrefix("data: ")) }.getOrNull() ?: continue
+            if (!line.startsWith("data:")) continue
+            val json = runCatching { JSONObject(line.removePrefix("data:").trim()) }.getOrNull() ?: continue
 
             var streamTitle = json.optString("streamTitle").trim()
             if (streamTitle.isEmpty()) continue

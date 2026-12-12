@@ -89,10 +89,10 @@ class VrtRadioProvider : MetadataProvider {
             "icecast.vrtcdn.be/ra2vlb" to "/vrtmax/livestream/audio/radio2-vlaams-brabant/",
             "icecast.vrtcdn.be/ra2wvl" to "/vrtmax/livestream/audio/radio2-west-vlaanderen/",
             "icecast.vrtcdn.be/klara" to "/vrtmax/livestream/audio/klara/",
-            "icecast.vrtcdn.be/klaracontinuo" to "/vrtmax/livestream/audio/klara-continuo/",
-            "icecast.vrtcdn.be/stubru" to "/vrtmax/livestream/audio/stubru/",
+            "icecast.vrtcdn.be/klaracontinuo" to "/vrtmax/livestream/audio/klaracontinuo/",
+            "icecast.vrtcdn.be/stubru" to "/vrtmax/livestream/audio/studio-brussel/",
             "icecast.vrtcdn.be/mnm" to "/vrtmax/livestream/audio/mnm/",
-            "icecast.vrtcdn.be/mnm_hits" to "/vrtmax/livestream/audio/mnm-hits/",
+            "icecast.vrtcdn.be/mnm_hits" to "/vrtmax/livestream/audio/mnmhits/",
         )
 
         private val SORTED_KEYS = STREAM_TO_PAGE.keys.sortedByDescending { it.length }
