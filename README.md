@@ -10,7 +10,6 @@ Taiga Stream puts your favorite live radio stations and podcasts within easy rea
 
 <p align="center">
   <img src="Resources/Phone1.png" alt="Taiga Stream Android Radio Presets" width="260" />
-  &nbsp;&nbsp;
   <img src="Resources/Phone2.png" alt="Taiga Stream Android Podcasts" width="260" />
 </p>
 
