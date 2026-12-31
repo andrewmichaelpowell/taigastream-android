@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -27,6 +28,9 @@ class StationRepository private constructor(private val appContext: Context) {
     val stations: StateFlow<List<RadioStation>> = appContext.stationDataStore.data
         .map { prefs -> readStations(prefs) }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    suspend fun awaitStations(): List<RadioStation> =
+        appContext.stationDataStore.data.map { prefs -> readStations(prefs) }.first()
 
     private fun readStations(prefs: Preferences): List<RadioStation> {
         val count = prefs[COUNT_KEY] ?: LEGACY_SLOT_COUNT

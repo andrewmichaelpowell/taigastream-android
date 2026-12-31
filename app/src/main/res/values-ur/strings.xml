@@ -21,4 +21,6 @@
     <string name="no_episodes">کوئی قسط نہیں</string>
     <string name="play">چلائیں</string>
     <string name="stop">روکیں</string>
+    <string name="confirm_clear">کیا %1$s صاف کریں؟</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

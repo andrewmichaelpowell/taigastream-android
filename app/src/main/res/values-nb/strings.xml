@@ -21,4 +21,6 @@
     <string name="no_episodes">Ingen episoder</string>
     <string name="play">Spill av</string>
     <string name="stop">Stopp</string>
+    <string name="confirm_clear">Tøm %1$s?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

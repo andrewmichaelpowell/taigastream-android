@@ -21,4 +21,6 @@
     <string name="no_episodes">Không có tập nào</string>
     <string name="play">Phát</string>
     <string name="stop">Dừng</string>
+    <string name="confirm_clear">Xóa %1$s?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

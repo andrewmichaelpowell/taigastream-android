@@ -21,4 +21,6 @@
     <string name="no_episodes">无单集</string>
     <string name="play">播放</string>
     <string name="stop">停止</string>
+    <string name="confirm_clear">清除“%1$s”？</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

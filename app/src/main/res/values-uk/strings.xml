@@ -21,4 +21,6 @@
     <string name="no_episodes">Немає випусків</string>
     <string name="play">Відтворити</string>
     <string name="stop">Зупинити</string>
+    <string name="confirm_clear">Очистити %1$s?</string>
+    <string name="bitrate_kbps">%1$d кбіт/с</string>
 </resources>

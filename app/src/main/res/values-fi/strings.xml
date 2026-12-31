@@ -21,4 +21,6 @@
     <string name="no_episodes">Ei jaksoja</string>
     <string name="play">Toista</string>
     <string name="stop">Pysäytä</string>
+    <string name="confirm_clear">Tyhjennetäänkö %1$s?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

@@ -21,4 +21,6 @@
     <string name="no_episodes">Brak odcinków</string>
     <string name="play">Odtwórz</string>
     <string name="stop">Zatrzymaj</string>
+    <string name="confirm_clear">Wyczyścić %1$s?</string>
+    <string name="bitrate_kbps">%1$d kb/s</string>
 </resources>

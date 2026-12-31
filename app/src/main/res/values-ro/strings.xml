@@ -21,4 +21,6 @@
     <string name="no_episodes">Niciun episod</string>
     <string name="play">Redă</string>
     <string name="stop">Oprește</string>
+    <string name="confirm_clear">Ștergi %1$s?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

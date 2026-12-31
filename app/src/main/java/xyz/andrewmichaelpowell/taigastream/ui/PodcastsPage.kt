@@ -119,6 +119,7 @@ fun PodcastsPage(contentPadding: PaddingValues) {
             val podcast = library.podcast(current.index)
             PodcastOptionsSheet(
                 index = current.index,
+                podcastName = podcast.name,
                 hasPodcast = podcast.feedUrl.isNotEmpty(),
                 onDismiss = { sheet = PodcastSheet.None },
                 onSearch = { sheet = PodcastSheet.Search(current.index) },

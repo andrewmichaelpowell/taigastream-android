@@ -21,4 +21,6 @@
     <string name="no_episodes">Žádné epizody</string>
     <string name="play">Přehrát</string>
     <string name="stop">Zastavit</string>
+    <string name="confirm_clear">Vymazat %1$s?</string>
+    <string name="bitrate_kbps">%1$d kb/s</string>
 </resources>

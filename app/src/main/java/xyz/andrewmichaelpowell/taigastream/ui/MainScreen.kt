@@ -166,6 +166,7 @@ private fun RadioPage(contentPadding: PaddingValues) {
             val station = stations.getOrNull(current.index) ?: RadioStation.EMPTY
             StationOptionsSheet(
                 index = current.index,
+                stationName = station.name,
                 hasStation = station.url.isNotEmpty(),
                 onDismiss = { sheet = SheetState.None },
                 onSearch = { sheet = SheetState.Search(current.index) },

@@ -21,4 +21,6 @@
     <string name="no_episodes">Inga avsnitt</string>
     <string name="play">Spela upp</string>
     <string name="stop">Stoppa</string>
+    <string name="confirm_clear">Rensa %1$s?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

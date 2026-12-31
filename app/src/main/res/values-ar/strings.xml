@@ -21,4 +21,6 @@
     <string name="no_episodes">لا توجد حلقات</string>
     <string name="play">تشغيل</string>
     <string name="stop">إيقاف</string>
+    <string name="confirm_clear">مسح %1$s؟</string>
+    <string name="bitrate_kbps">%1$d كيلوبت/ث</string>
 </resources>

@@ -22,4 +22,6 @@
     <string name="no_episodes">No episodes</string>
     <string name="play">Play</string>
     <string name="stop">Stop</string>
+    <string name="confirm_clear">Clear %1$s?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

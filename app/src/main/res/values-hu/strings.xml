@@ -21,4 +21,6 @@
     <string name="no_episodes">Nincs epizód</string>
     <string name="play">Lejátszás</string>
     <string name="stop">Leállítás</string>
+    <string name="confirm_clear">Törli: %1$s?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

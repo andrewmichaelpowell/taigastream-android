@@ -21,4 +21,6 @@
     <string name="no_episodes">Tidak ada episode</string>
     <string name="play">Putar</string>
     <string name="stop">Hentikan</string>
+    <string name="confirm_clear">Hapus %1$s?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

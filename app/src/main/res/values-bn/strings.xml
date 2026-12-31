@@ -21,4 +21,6 @@
     <string name="no_episodes">কোনো পর্ব নেই</string>
     <string name="play">চালান</string>
     <string name="stop">থামান</string>
+    <string name="confirm_clear">%1$s মুছে ফেলবেন?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

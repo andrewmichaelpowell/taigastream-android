@@ -9,9 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -22,13 +27,16 @@ import xyz.andrewmichaelpowell.taigastream.R
 @Composable
 fun StationOptionsSheet(
     index: Int,
+    stationName: String,
     hasStation: Boolean,
     onDismiss: () -> Unit,
     onSearch: () -> Unit,
     onEnterUrl: () -> Unit,
     onClear: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+    var confirmingClear by remember { mutableStateOf(false) }
+    val displayName = stationName.trim().ifEmpty { stringResource(R.string.stream_title, index + 1) }
 
     TaigaSheet(
         onDismissRequest = onDismiss,
@@ -47,9 +55,20 @@ fun StationOptionsSheet(
             OptionButton(stringResource(R.string.search)) { onSearch() }
             OptionButton(stringResource(R.string.enter_url)) { onEnterUrl() }
             if (hasStation) {
-                OptionButton(stringResource(R.string.clear), destructive = true) { onClear() }
+                OptionButton(stringResource(R.string.clear), destructive = true) { confirmingClear = true }
             }
             OptionButton(stringResource(R.string.cancel)) { onDismiss() }
         }
+    }
+
+    if (confirmingClear) {
+        ConfirmClearDialog(
+            name = displayName,
+            onDismiss = { confirmingClear = false },
+            onConfirm = {
+                confirmingClear = false
+                onClear()
+            },
+        )
     }
 }

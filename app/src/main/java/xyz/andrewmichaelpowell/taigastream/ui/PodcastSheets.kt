@@ -30,8 +30,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,15 +65,19 @@ import xyz.andrewmichaelpowell.taigastream.ui.theme.LocalTaigaStreamColors
 @Composable
 fun PodcastOptionsSheet(
     index: Int,
+    podcastName: String,
     hasPodcast: Boolean,
     onDismiss: () -> Unit,
     onSearch: () -> Unit,
     onEnterUrl: () -> Unit,
     onClear: () -> Unit,
 ) {
+    var confirmingClear by remember { mutableStateOf(false) }
+    val displayName = podcastName.trim().ifEmpty { stringResource(R.string.podcast_title, index + 1) }
+
     TaigaSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(),
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -86,9 +91,22 @@ fun PodcastOptionsSheet(
             )
             OptionButton(stringResource(R.string.search)) { onSearch() }
             OptionButton(stringResource(R.string.enter_url)) { onEnterUrl() }
-            if (hasPodcast) OptionButton(stringResource(R.string.clear), destructive = true) { onClear() }
+            if (hasPodcast) {
+                OptionButton(stringResource(R.string.clear), destructive = true) { confirmingClear = true }
+            }
             OptionButton(stringResource(R.string.cancel)) { onDismiss() }
         }
+    }
+
+    if (confirmingClear) {
+        ConfirmClearDialog(
+            name = displayName,
+            onDismiss = { confirmingClear = false },
+            onConfirm = {
+                confirmingClear = false
+                onClear()
+            },
+        )
     }
 }
 
@@ -116,7 +134,10 @@ fun PodcastSearchSheet(onDismiss: () -> Unit, onSelect: (PodcastSearchResult) ->
 
     TaigaSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,7 +218,10 @@ fun EpisodePickerSheet(podcastId: UUID, onDismiss: () -> Unit) {
 
     TaigaSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

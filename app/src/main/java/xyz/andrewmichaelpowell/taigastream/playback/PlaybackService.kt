@@ -8,18 +8,21 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.edit
 import androidx.core.graphics.scale
 import androidx.media3.cast.Cast
 import androidx.media3.cast.CastPlayer
 import androidx.media3.cast.RemoteCastPlayer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.DeviceInfo
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -59,6 +62,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import xyz.andrewmichaelpowell.taigastream.MainActivity
 import xyz.andrewmichaelpowell.taigastream.R
+import xyz.andrewmichaelpowell.taigastream.RadioStation
 import xyz.andrewmichaelpowell.taigastream.StationRepository
 import xyz.andrewmichaelpowell.taigastream.metadata.ArtworkFetcher
 import xyz.andrewmichaelpowell.taigastream.metadata.FaviconArtwork
@@ -86,10 +90,12 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var mediaSession: MediaLibrarySession
     private lateinit var repository: StationRepository
     private lateinit var podcasts: PodcastRepository
+    private lateinit var playbackPrefs: SharedPreferences
     private val serviceScope = CoroutineScope(SupervisorJob())
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var currentStreamUrl: okhttp3.HttpUrl? = null
+    private var radioNeedsReconnect = false
     private var activeProvider: MetadataProvider? = null
     private var pollJob: Job? = null
     private var icyEnabled = false
@@ -118,6 +124,7 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
         repository = StationRepository.get(this)
         podcasts = PodcastRepository.get(this)
+        playbackPrefs = getSharedPreferences(PLAYBACK_PREFS, MODE_PRIVATE)
 
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("TaigaStream/1.0")
@@ -138,6 +145,7 @@ class PlaybackService : MediaLibraryService() {
             )
         }
         player = buildCastPlayer(localPlayer).apply { addListener(playerListener) }
+        val sessionPlayer = buildSessionPlayer(player)
 
         val sessionActivity = PendingIntent.getActivity(
             this,
@@ -145,7 +153,7 @@ class PlaybackService : MediaLibraryService() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        mediaSession = MediaLibrarySession.Builder(this, player, sessionCallback)
+        mediaSession = MediaLibrarySession.Builder(this, sessionPlayer, sessionCallback)
             .setSessionActivity(sessionActivity)
             .build()
         addSession(mediaSession)
@@ -200,8 +208,38 @@ class PlaybackService : MediaLibraryService() {
             ACTION_STOP -> player.pause()
             ACTION_PLAY_FROM_SEARCH -> playFromSearch(intent.getStringExtra(EXTRA_QUERY))
             ACTION_TOGGLE -> togglePlayback()
+            ACTION_RESUME -> resumeLastPlayed()
         }
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    private fun buildSessionPlayer(delegate: Player): Player = object : ForwardingPlayer(delegate) {
+        override fun play() {
+            if (handleSessionPlay()) return
+            super.play()
+        }
+
+        override fun setPlayWhenReady(playWhenReady: Boolean) {
+            if (playWhenReady && handleSessionPlay()) return
+            super.setPlayWhenReady(playWhenReady)
+        }
+    }
+
+    private fun handleSessionPlay(): Boolean {
+        if (isCasting || player.isPlaying) return false
+        if (player.mediaItemCount == 0) {
+            resumeLastPlayed()
+            return true
+        }
+        val state = NowPlaying.state.value
+        if (!state.isPodcastActive && radioNeedsReconnect && state.currentStream > 0) {
+            val mediaItem = prepareSlot(state.currentStream - 1) ?: return false
+            player.setMediaItem(mediaItem)
+            player.prepare()
+            player.play()
+            return true
+        }
+        return false
     }
 
     private fun buildCastPlayer(localPlayer: ExoPlayer): Player =
@@ -254,9 +292,86 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private fun fallbackTitle(slot: Int): String {
-        val name = repository.stations.value.getOrNull(slot - 1)?.name?.trim().orEmpty()
+    private fun fallbackTitle(slot: Int, stations: List<RadioStation> = repository.stations.value): String {
+        val name = stations.getOrNull(slot - 1)?.name?.trim().orEmpty()
         return name.ifEmpty { getString(R.string.stream_title, slot) }
+    }
+
+    private fun saveLastPlayedRadio(station: RadioStation) {
+        playbackPrefs.edit {
+            putString(KEY_LAST_TYPE, TYPE_RADIO)
+            putString(KEY_LAST_STATION_ID, station.id.toString())
+            putString(KEY_LAST_STATION_URL, station.url)
+        }
+    }
+
+    private fun saveLastPlayedPodcast(podcast: Podcast) {
+        playbackPrefs.edit {
+            putString(KEY_LAST_TYPE, TYPE_PODCAST)
+            putString(KEY_LAST_PODCAST_ID, podcast.id.toString())
+        }
+    }
+
+    private fun resolveLastPlayed(stations: List<RadioStation>): SearchMatch? {
+        val shows = podcasts.podcasts.value
+        val state = NowPlaying.state.value
+        val activePodcast = state.podcastId?.let { id -> shows.indexOfFirst { it.id == id } } ?: -1
+        if (activePodcast >= 0) return SearchMatch.PodcastSlot(activePodcast)
+        if (stations.getOrNull(state.currentStream - 1)?.url?.isNotEmpty() == true) {
+            return SearchMatch.Station(state.currentStream - 1)
+        }
+
+        when (playbackPrefs.getString(KEY_LAST_TYPE, null)) {
+            TYPE_PODCAST -> {
+                val id = playbackPrefs.getString(KEY_LAST_PODCAST_ID, null)
+                    ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                val index = id?.let { target -> shows.indexOfFirst { it.id == target && it.feedUrl.isNotEmpty() } } ?: -1
+                if (index >= 0) return SearchMatch.PodcastSlot(index)
+            }
+            TYPE_RADIO -> {
+                val savedId = playbackPrefs.getString(KEY_LAST_STATION_ID, null)
+                    ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                val savedUrl = playbackPrefs.getString(KEY_LAST_STATION_URL, null)
+                val byId = savedId?.let { target ->
+                    stations.indexOfFirst { it.id == target && it.url.isNotEmpty() }
+                } ?: -1
+                if (byId >= 0) return SearchMatch.Station(byId)
+                val byUrl = savedUrl?.let { target ->
+                    stations.indexOfFirst { it.url == target && it.url.isNotEmpty() }
+                } ?: -1
+                if (byUrl >= 0) return SearchMatch.Station(byUrl)
+            }
+        }
+
+        val firstStation = stations.indexOfFirst { it.url.isNotEmpty() }
+        if (firstStation >= 0) return SearchMatch.Station(firstStation)
+        val firstPodcast = shows.indexOfFirst { it.feedUrl.isNotEmpty() }
+        if (firstPodcast >= 0) return SearchMatch.PodcastSlot(firstPodcast)
+        return null
+    }
+
+    private fun resumeLastPlayed() {
+        if (player.isPlaying) return
+        serviceScope.launch {
+            val stations = repository.awaitStations()
+            when (val match = resolveLastPlayed(stations)) {
+                is SearchMatch.Station -> mainHandler.post {
+                    if (player.isPlaying) return@post
+                    val item = prepareSlot(match.index, stations) ?: return@post
+                    player.setMediaItem(item)
+                    player.prepare()
+                    player.play()
+                }
+                is SearchMatch.PodcastSlot -> {
+                    val podcast = podcasts.podcast(match.index)
+                    val episode = podcasts.resolveEpisode(podcast) ?: return@launch
+                    mainHandler.post {
+                        if (!player.isPlaying) startEpisode(podcast, episode)
+                    }
+                }
+                null -> Unit
+            }
+        }
     }
 
     private sealed interface SearchMatch {
@@ -264,20 +379,13 @@ class PlaybackService : MediaLibraryService() {
         data class PodcastSlot(val index: Int) : SearchMatch
     }
 
-    private fun matchSearch(query: String?): SearchMatch? {
+    private fun matchSearch(
+        query: String?,
+        stations: List<RadioStation> = repository.stations.value,
+    ): SearchMatch? {
         val wanted = query?.trim()?.lowercase().orEmpty()
-        val stations = repository.stations.value
         val shows = podcasts.podcasts.value
-        if (wanted.isEmpty()) {
-            val state = NowPlaying.state.value
-            val podcastIndex = state.podcastId?.let { id -> shows.indexOfFirst { it.id == id } } ?: -1
-            return when {
-                podcastIndex >= 0 -> SearchMatch.PodcastSlot(podcastIndex)
-                stations.getOrNull(state.currentStream - 1)?.url?.isNotEmpty() == true ->
-                    SearchMatch.Station(state.currentStream - 1)
-                else -> configuredSlots().firstOrNull()?.let { SearchMatch.Station(it) }
-            }
-        }
+        if (wanted.isEmpty()) return resolveLastPlayed(stations)
         fun score(name: String): Int {
             val candidate = name.trim().lowercase()
             return when {
@@ -336,36 +444,47 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun playFromSearch(query: String?) {
-        val state = NowPlaying.state.value
-        when (val match = matchSearch(query)) {
-            is SearchMatch.Station -> {
-                val alreadyPlaying = !state.isPodcastActive && player.isPlaying &&
-                    state.currentStream == match.index + 1
-                if (!alreadyPlaying) playSlot(match.index)
+        serviceScope.launch {
+            val stations = repository.awaitStations()
+            mainHandler.post {
+                val state = NowPlaying.state.value
+                when (val match = matchSearch(query, stations)) {
+                    is SearchMatch.Station -> {
+                        val alreadyPlaying = !state.isPodcastActive && player.isPlaying &&
+                            state.currentStream == match.index + 1
+                        if (!alreadyPlaying) {
+                            val mediaItem = prepareSlot(match.index, stations) ?: return@post
+                            player.setMediaItem(mediaItem)
+                            player.prepare()
+                            player.play()
+                        }
+                    }
+                    is SearchMatch.PodcastSlot -> {
+                        val podcast = podcasts.podcast(match.index)
+                        val alreadyPlaying = state.podcastId == podcast.id && player.isPlaying
+                        if (!alreadyPlaying) playPodcastSlot(match.index)
+                    }
+                    null -> Unit
+                }
             }
-            is SearchMatch.PodcastSlot -> {
-                val podcast = podcasts.podcast(match.index)
-                val alreadyPlaying = state.podcastId == podcast.id && player.isPlaying
-                if (!alreadyPlaying) playPodcastSlot(match.index)
-            }
-            null -> Unit
         }
     }
 
     private fun itemsForSearch(query: String): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
         val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
-        when (val match = matchSearch(query)) {
-            is SearchMatch.Station -> {
-                val item = prepareSlot(match.index)
-                if (item == null) {
-                    future.setException(IllegalArgumentException("No matching station"))
-                } else {
-                    future.set(MediaSession.MediaItemsWithStartPosition(listOf(item), 0, C.TIME_UNSET))
+        serviceScope.launch {
+            val stations = repository.awaitStations()
+            when (val match = matchSearch(query, stations)) {
+                is SearchMatch.Station -> mainHandler.post {
+                    val item = prepareSlot(match.index, stations)
+                    if (item == null) {
+                        future.setException(IllegalArgumentException("No matching station"))
+                    } else {
+                        future.set(MediaSession.MediaItemsWithStartPosition(listOf(item), 0, C.TIME_UNSET))
+                    }
                 }
-            }
-            is SearchMatch.PodcastSlot -> {
-                val podcast = podcasts.podcast(match.index)
-                serviceScope.launch {
+                is SearchMatch.PodcastSlot -> {
+                    val podcast = podcasts.podcast(match.index)
                     val episode = podcasts.resolveEpisode(podcast)
                     mainHandler.post {
                         val prepared = episode?.let { preparePodcastItem(podcast, it) }
@@ -378,8 +497,8 @@ class PlaybackService : MediaLibraryService() {
                         }
                     }
                 }
+                null -> future.setException(IllegalArgumentException("Nothing matches \"$query\""))
             }
-            null -> future.setException(IllegalArgumentException("Nothing matches \"$query\""))
         }
         return future
     }
@@ -391,6 +510,8 @@ class PlaybackService : MediaLibraryService() {
             if (player.isPlaying) player.pause() else player.play()
         } else if (state.currentStream > 0) {
             playSlot(state.currentStream - 1)
+        } else {
+            resumeLastPlayed()
         }
     }
 
@@ -407,25 +528,30 @@ class PlaybackService : MediaLibraryService() {
         player.play()
     }
 
-    private fun prepareSlot(index: Int): MediaItem? {
-        val station = repository.stations.value.getOrNull(index) ?: return null
+    private fun prepareSlot(
+        index: Int,
+        stations: List<RadioStation> = repository.stations.value,
+    ): MediaItem? {
+        val station = stations.getOrNull(index) ?: return null
         if (station.url.isEmpty()) return null
 
         deactivatePodcast()
         stopMetadataPolling()
         currentStreamUrl = station.url.toHttpUrlOrNull()
+        radioNeedsReconnect = false
         hasRealArtwork = false
         stoppedSong = null
         artworkRequestId++
         fallbackRequestId++
+        saveLastPlayedRadio(station)
 
         NowPlaying.update {
             NowPlayingState(isPlaying = false, currentStream = index + 1, artist = "", title = "", artwork = null)
         }
-        setFallbackArtwork()
+        setFallbackArtwork(stations)
 
         val initialMetadata = MediaMetadata.Builder()
-            .setTitle(fallbackTitle(index + 1))
+            .setTitle(fallbackTitle(index + 1, stations))
             .setArtist(getString(R.string.app_name))
         NowPlaying.state.value.artwork?.let {
             initialMetadata.setArtworkData(bitmapToBytes(it), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
@@ -598,6 +724,43 @@ class PlaybackService : MediaLibraryService() {
             }
             return Futures.immediateFuture(resolved.toMutableList())
         }
+
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+            serviceScope.launch {
+                val stations = repository.awaitStations()
+                when (val match = resolveLastPlayed(stations)) {
+                    is SearchMatch.Station -> mainHandler.post {
+                        val item = prepareSlot(match.index, stations)
+                        if (item == null) {
+                            future.setException(IllegalStateException("No station available to resume"))
+                        } else {
+                            future.set(MediaSession.MediaItemsWithStartPosition(listOf(item), 0, C.TIME_UNSET))
+                        }
+                    }
+                    is SearchMatch.PodcastSlot -> {
+                        val podcast = podcasts.podcast(match.index)
+                        val episode = podcasts.resolveEpisode(podcast)
+                        mainHandler.post {
+                            val prepared = episode?.let { preparePodcastItem(podcast, it) }
+                            if (prepared == null) {
+                                future.setException(IllegalStateException("No episode available to resume"))
+                            } else {
+                                future.set(
+                                    MediaSession.MediaItemsWithStartPosition(listOf(prepared.first), 0, prepared.second),
+                                )
+                            }
+                        }
+                    }
+                    null -> future.setException(IllegalStateException("Nothing configured to resume"))
+                }
+            }
+            return future
+        }
     }
 
     private fun configuredSlots(): List<Int> =
@@ -663,6 +826,7 @@ class PlaybackService : MediaLibraryService() {
                 return
             }
             if (isPlaying) {
+                radioNeedsReconnect = false
                 stoppedSong?.let { song ->
                     stoppedSong = null
                     if (!hasRealArtwork) {
@@ -674,6 +838,9 @@ class PlaybackService : MediaLibraryService() {
             } else {
                 stopMetadataPolling()
                 val state = NowPlaying.state.value
+                if (!player.playWhenReady) {
+                    radioNeedsReconnect = currentStreamUrl != null
+                }
                 if (!player.playWhenReady && (hasRealArtwork || state.title.isNotEmpty())) {
                     stoppedSong = StoppedSong(
                         state.title,
@@ -696,6 +863,9 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPlayerError(error: PlaybackException) {
             NowPlaying.update { it.copy(isPlaying = false) }
+            if (!NowPlaying.state.value.isPodcastActive && currentStreamUrl != null) {
+                radioNeedsReconnect = true
+            }
             stopMetadataPolling()
         }
 
@@ -774,11 +944,11 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private fun setFallbackArtwork() {
+    private fun setFallbackArtwork(stations: List<RadioStation> = repository.stations.value) {
         if (hasRealArtwork || NowPlaying.state.value.isPodcastActive) return
         val requestId = ++fallbackRequestId
         val slot = NowPlaying.state.value.currentStream
-        val faviconUrl = repository.stations.value.getOrNull(slot - 1)?.faviconUrl?.trim().orEmpty()
+        val faviconUrl = stations.getOrNull(slot - 1)?.faviconUrl?.trim().orEmpty()
         if (faviconUrl.isEmpty() || faviconUrl.toHttpUrlOrNull() == null) {
             applyArtworkBitmap(appIconBitmap(), isReal = false)
             return
@@ -929,9 +1099,11 @@ class PlaybackService : MediaLibraryService() {
         saveProgress()
         stopMetadataPolling()
         currentStreamUrl = null
+        radioNeedsReconnect = false
         hasRealArtwork = false
         artworkRequestId++
         fallbackRequestId++
+        saveLastPlayedPodcast(podcast)
 
         var resumeAt = podcasts.savedPosition(podcast.id, episode)
         val known = episode.duration
@@ -1195,7 +1367,15 @@ class PlaybackService : MediaLibraryService() {
         const val ACTION_PLAY_PODCAST = "xyz.andrewmichaelpowell.taigastream.action.PLAY_PODCAST"
         const val ACTION_PLAY_EPISODE = "xyz.andrewmichaelpowell.taigastream.action.PLAY_EPISODE"
         const val ACTION_TOGGLE = "xyz.andrewmichaelpowell.taigastream.action.TOGGLE"
+        const val ACTION_RESUME = "xyz.andrewmichaelpowell.taigastream.action.RESUME"
         const val ACTION_PLAY_FROM_SEARCH = "xyz.andrewmichaelpowell.taigastream.action.PLAY_FROM_SEARCH"
+        private const val PLAYBACK_PREFS = "playback"
+        private const val KEY_LAST_TYPE = "last_type"
+        private const val KEY_LAST_STATION_ID = "last_station_id"
+        private const val KEY_LAST_STATION_URL = "last_station_url"
+        private const val KEY_LAST_PODCAST_ID = "last_podcast_id"
+        private const val TYPE_RADIO = "radio"
+        private const val TYPE_PODCAST = "podcast"
         private const val EXTRA_QUERY = "query"
         const val EXTRA_SLOT_INDEX = "slot_index"
         const val EXTRA_PODCAST_ID = "podcast_id"

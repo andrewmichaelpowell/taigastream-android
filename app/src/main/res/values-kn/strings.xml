@@ -21,4 +21,6 @@
     <string name="no_episodes">ಯಾವುದೇ ಸಂಚಿಕೆಗಳಿಲ್ಲ</string>
     <string name="play">ಪ್ಲೇ ಮಾಡಿ</string>
     <string name="stop">ನಿಲ್ಲಿಸಿ</string>
+    <string name="confirm_clear">%1$s ಅಳಿಸಬೇಕೇ?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

@@ -21,4 +21,6 @@
     <string name="no_episodes">Bölüm yok</string>
     <string name="play">Oynat</string>
     <string name="stop">Durdur</string>
+    <string name="confirm_clear">%1$s temizlensin mi?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

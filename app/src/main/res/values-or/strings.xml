@@ -21,4 +21,6 @@
     <string name="no_episodes">କୌଣସି ଏପିସୋଡ୍ ନାହିଁ</string>
     <string name="play">ଚଲାନ୍ତୁ</string>
     <string name="stop">ବନ୍ଦ କରନ୍ତୁ</string>
+    <string name="confirm_clear">%1$s ସଫା କରିବେ କି?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

@@ -21,4 +21,6 @@
     <string name="no_episodes">कोणतेही भाग नाहीत</string>
     <string name="play">प्ले करा</string>
     <string name="stop">थांबवा</string>
+    <string name="confirm_clear">%1$s साफ करायचे का?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

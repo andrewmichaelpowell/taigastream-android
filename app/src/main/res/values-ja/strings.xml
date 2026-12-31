@@ -21,4 +21,6 @@
     <string name="no_episodes">エピソードがありません</string>
     <string name="play">再生</string>
     <string name="stop">停止</string>
+    <string name="confirm_clear">%1$sを消去しますか？</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

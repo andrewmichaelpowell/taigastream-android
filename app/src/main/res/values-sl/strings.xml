@@ -21,4 +21,6 @@
     <string name="no_episodes">Ni epizod</string>
     <string name="play">Predvajaj</string>
     <string name="stop">Ustavi</string>
+    <string name="confirm_clear">Počisti %1$s?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

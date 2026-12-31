@@ -21,4 +21,6 @@
     <string name="no_episodes">Sense episodis</string>
     <string name="play">Reprodueix</string>
     <string name="stop">Atura</string>
+    <string name="confirm_clear">Esborra %1$s?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

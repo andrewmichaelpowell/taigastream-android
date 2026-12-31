@@ -21,4 +21,6 @@
     <string name="no_episodes">ไม่มีตอน</string>
     <string name="play">เล่น</string>
     <string name="stop">หยุด</string>
+    <string name="confirm_clear">ล้าง %1$s หรือไม่?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

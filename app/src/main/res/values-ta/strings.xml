@@ -21,4 +21,6 @@
     <string name="no_episodes">அத்தியாயங்கள் இல்லை</string>
     <string name="play">இயக்கு</string>
     <string name="stop">நிறுத்து</string>
+    <string name="confirm_clear">%1$s அழிக்கவா?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>

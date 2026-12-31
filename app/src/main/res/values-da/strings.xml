@@ -21,4 +21,6 @@
     <string name="no_episodes">Ingen afsnit</string>
     <string name="play">Afspil</string>
     <string name="stop">Stop</string>
+    <string name="confirm_clear">Ryd %1$s?</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
 </resources>
